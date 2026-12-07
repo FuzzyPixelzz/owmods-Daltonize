@@ -1,1 +1,1 @@
-# owmods-OWDaltonize
+# owmods-Daltonize
