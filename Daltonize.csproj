@@ -25,7 +25,4 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
-  <ItemGroup>
-    <Content Include="Daltonize.csproj.user" />
-  </ItemGroup>
 </Project>
