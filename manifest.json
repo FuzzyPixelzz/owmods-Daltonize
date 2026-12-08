@@ -6,5 +6,6 @@
   "uniqueName": "FuzzyPixelzz.Daltonize",
   "version": "0.1.0",
   "owmlVersion": "2.15.1",
+  "dependencies": ["MegaPiggy.RetroHealthDisplay"],
   "conflicts": []
 }
