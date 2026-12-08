@@ -1,56 +1,127 @@
-﻿using System.Reflection;
-using System.Collections.Generic;
+using System.Linq;
 
 using UnityEngine;
-using HarmonyLib;
+using UnityEngine.SceneManagement;
+using OWML.Common;
 using OWML.ModHelper;
 
-namespace SilvaTimes;
-public class SilvaTimes : ModBehaviour
+namespace Daltonize;
+public class Daltonize : ModBehaviour
 {
-	private static AudioClip fixedMusic, newMusic;
-	private const int EOT  = (int)AudioType.EndOfTime;
-	private const int EOTE = (int)AudioType.EndOfTime_Dream;
-
-	private static readonly AccessTools.FieldRef<AudioManager, Dictionary<int, AudioLibrary.AudioEntry>> AudioLibraryRef =
-		AccessTools.FieldRefAccess<AudioManager, Dictionary<int, AudioLibrary.AudioEntry>>("_audioLibraryDict");
+	internal class DaltonPost : MonoBehaviour
+	{
+		private void OnRenderImage(RenderTexture src, RenderTexture dst)
+		{
+			Material mat = Daltonize.DaltonMat;
+			if (mat && _Mode != 0) {
+				Graphics.Blit(src, dst, mat);
+			} else {
+				Graphics.Blit(src, dst);
+			}
+		}
+	}
 	
-	private void Start()
+	public static Material DaltonMat {get; private set;}
+	private static readonly int
+	_Mode = Shader.PropertyToID("_Mode"),
+	_Str  = Shader.PropertyToID("_Str"),
+	_Sev  = Shader.PropertyToID("_Sev"),
+	_Sim  = Shader.PropertyToID("_Sim");
+
+	private void
+	AttachToAll()
 	{
-		if (!fixedMusic)
-			fixedMusic = ModHelper.Assets.GetAudio("endtimes.mp3");
-		if (!newMusic)
-			newMusic = ModHelper.Assets.GetAudio("snowfall.mp3");
-		new Harmony("FuzzyPixelzz.SilvaTimes").PatchAll(Assembly.GetExecutingAssembly());
+		foreach (Camera cam in Camera.allCameras)
+			if (cam.CompareTag("MainCamera") && !cam.GetComponent<DaltonPost>())
+				cam.gameObject.AddComponent<DaltonPost>();
 	}
 
-	[HarmonyPatch(typeof(AudioManager), nameof(AudioManager.Awake))]
-	private static class AudioManagerPatch
+	public override void
+	Configure(IModConfig cfg)
 	{
-		private static void Postfix(AudioManager __instance)
-		{
-			if (AudioLibraryRef(__instance) is { } dict)
-			{
-				if (fixedMusic)
-					dict[EOT]  = new(AudioType.EndOfTime, new[] {fixedMusic});
-				if (newMusic)
-					dict[EOTE] = new(AudioType.EndOfTime_Dream, new[] {newMusic});
-			}
-		}
+		string mS; int mI;
+		float str, sev;
+		bool sim;
+		
+		if (!DaltonMat)
+			return;
+		mS = cfg.GetSettingsValue<string>("Mode");
+		mI = mS switch {"Protanopia"      => 1,
+			            "Tritanopia"      => 3,
+			           "Deuteranopia"     => 2,
+			           "Achromatopsia"    => 4,
+			                  _           => 0};
+
+		str = cfg.GetSettingsValue<float>("Strength");
+		sev = cfg.GetSettingsValue<float>("Severity");
+		sim = cfg.GetSettingsValue<bool>("Simulate CVD");
+
+		DaltonMat.SetInt(_Mode, mI);
+		DaltonMat.SetFloat(_Str, str);
+		DaltonMat.SetFloat(_Sev, sev);
+		DaltonMat.SetInt(_Sim, sim ? 1 : 0);
 	}
 
-	[HarmonyPatch(typeof(AudioLibrary), nameof(AudioLibrary.BuildAudioEntryDictionary))]
-	private static class AudioLibraryPatch
+	private bool
+	LoadBundle()
 	{
-		private static void Postfix(ref Dictionary<int, AudioLibrary.AudioEntry> __result)
-		{
-			if (__result != null)
-			{
-				if (fixedMusic)
-					__result[EOT]  = new(AudioType.EndOfTime, new[] {fixedMusic});
-				if (newMusic)
-					__result[EOTE] = new(AudioType.EndOfTime_Dream, new[] {newMusic});
+		AssetBundle blb;
+		Material mat;
+		Shader s;
+		
+		blb = ModHelper.Assets.LoadBundle("dalton");
+		if (!blb)
+			return false;
+
+		mat = blb.LoadAllAssets<Material>().FirstOrDefault();
+		if (mat)
+			DaltonMat = new Material(mat);
+		else {
+			s = blb.LoadAllAssets<Shader>().FirstOrDefault(_s => _s.name == "Hidden/daltonize") ?? blb.LoadAllAssets<Shader>().FirstOrDefault();
+			if (!s) {
+				blb.Unload(false);
+				return false;
 			}
+			DaltonMat = new Material(s);
 		}
+
+		DaltonMat.hideFlags = HideFlags.HideAndDontSave;
+		blb.Unload(false);
+		return true;
+	}
+
+	private void
+	OnDestroy()
+	{
+		SceneManager.sceneLoaded -= OnScene;
+		if (DaltonMat)
+			Destroy(DaltonMat);
+	}
+
+	private void
+	OnScene(Scene _, LoadSceneMode __)
+	{
+		AttachToAll();
+	}
+
+	private void
+	Update()
+	{
+		if (DaltonMat && Camera.main && !Camera.main.GetComponent<DaltonPost>())
+			Camera.main.gameObject.AddComponent<DaltonPost>();
+	}
+
+	private void
+	Start()
+	{
+		if (!LoadBundle()) {
+			ModHelper.Console.WriteLine("Failed to load the required AssetBundle! Stop.", MessageType.Error);
+			return;
+		}
+		Configure(ModHelper.Config);
+		
+		SceneManager.sceneLoaded += OnScene;
+		AttachToAll();
+		ModHelper.Console.WriteLine("Daltonize 0.1.0 loaded successfully!", MessageType.Success);
 	}
 }

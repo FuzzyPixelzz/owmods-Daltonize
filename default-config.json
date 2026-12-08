@@ -1,4 +1,36 @@
 {
-  "$schema": "https://raw.githubusercontent.com/ow-mods/owml/master/schemas/config_schema.json",
-  "enabled": true
+  "enabled": true,
+  "settings": {
+    "Mode": {
+      "type": "selector",
+      "value": "Off",
+      "options": [
+        "Off",
+        "Protanopia",
+        "Deuteranopia",
+        "Tritanopia",
+        "Achromatopsia"
+      ],
+      "tooltip": "Select the color vision deficiency correction or simulation mode."
+    },
+    "Strength": {
+      "type": "slider",
+      "value": 1.0,
+      "min": 0.0,
+      "max": 2.0,
+      "tooltip": "Intensity of the color shift or edge enhancement."
+    },
+    "Severity": {
+      "type": "slider",
+      "value": 1.0,
+      "min": 0.0,
+      "max": 1.0,
+      "tooltip": "Severity of the simulated or corrected deficiency (100% = full dichromacy)."
+    },
+    "Simulate CVD": {
+      "type": "toggle",
+      "value": false,
+      "tooltip": "Preview how the game appears with this condition instead of correcting it.\nNote: Achromatopsia is always corrected unless the strength slider is at 0%"
+    }
+  }
 }
